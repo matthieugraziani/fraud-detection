@@ -25,13 +25,13 @@ jobs:
         run: |
           mkdir -p data/raw
           python -c "
-          from anomaly_detection.data.loader import generate_synthetic
+          from fraud_detection.data.loader import generate_synthetic
           generate_synthetic(n_normal=5000, n_anomaly=100)
           "
 
       - name: Lancer le benchmark
         run: |
-          python -m anomaly_detection.evaluation.benchmark \
+          python -m fraud_detection.evaluation.benchmark \
             --data data/raw/synthetic.csv \
             --target label \
             --experiment ci-benchmark

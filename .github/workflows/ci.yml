@@ -33,7 +33,7 @@ jobs:
 
       # sanity check (très important en CI)
       - name: Import check
-        run: python -c "import anomaly_detection"
+        run: python -c "import fraud_detection"
 
       # Lint
       - name: Ruff
@@ -45,7 +45,7 @@ jobs:
           python -m mypy \
             --explicit-package-bases \
             --config-file pyproject.toml \
-            src/anomaly_detection
+            src/fraud_detection
 
       # Tests
       - name: Pytest

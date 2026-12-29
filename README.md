@@ -9,7 +9,7 @@
 
 </div>
 
-Ce projet est une réponse moderne et industrielle à la détection d'anomalies. Au lieu de traiter le sujet uniquement sous l'angle mathématique, il encapsule la science des données dans une architecture logicielle solide, facilitant la transition du prototype (Kaggle/Notebooks) à la production (API/Dashboard).
+Ce projet est une réponse moderne et industrielle à la détection de fraude. Au lieu de traiter le sujet uniquement sous l'angle mathématique, il encapsule la science des données dans une architecture logicielle solide, facilitant la transition du prototype (Kaggle/Notebooks) à la production (API/Dashboard).
 
 ---
 
@@ -50,8 +50,8 @@ Feature engineering ──► Normalisation (RobustScaler)
 ## 3. Installation
 
 ```bash
-git clone https://github.com/matthieugraziani/anomaly-detection.git
-cd anomaly-detection
+git clone https://github.com/matthieugraziani/fraud-detection.git
+cd fraud-detection
 pip install -e ".[dev]"
 ```
 
@@ -72,7 +72,7 @@ Prérequis : fichier `~/.kaggle/kaggle.json` avec vos credentials API
 Ou utiliser le générateur de données synthétiques intégré (aucune clé requise) :
 
 ```bash
-python -c "from anomaly_detection.data.loader import generate_synthetic; generate_synthetic()"
+python -c "from fraud_detection.data.loader import generate_synthetic; generate_synthetic()"
 ```
 
 ---
@@ -106,7 +106,7 @@ mlflow ui --port 5000
 ### 4.3. API FastAPI
 
 ```bash
-uvicorn anomaly_detection.serving.api:app --reload --port 8000
+uvicorn fraud_detection.serving.api:app --reload --port 8000
 # ou via le script installé :
 ad-api
 ```
@@ -122,7 +122,7 @@ Endpoints disponibles : `GET /health`, `POST /predict`, `POST /threshold/{model_
 ### 4.4. Dashboard Streamlit
 
 ```bash
-streamlit run src/anomaly_detection/serving/dashboard.py
+streamlit run src/fraud_detection/serving/dashboard.py
 # ou via le script installé :
 ad-dashboard
 ```
@@ -155,7 +155,7 @@ Le workflow `benchmark.yml` est déclenché manuellement (`workflow_dispatch`) a
 ## 6. Structure du projet
 
 ```
-anomaly-detection/
+fraud-detection/
 ├── pyproject.toml
 ├── README.md
 ├── .github/workflows/
@@ -168,7 +168,7 @@ anomaly-detection/
 │   ├── 02_feature_engineering.ipynb
 │   └── 03_benchmark_models.ipynb
 ├── src/
-│   └── anomaly_detection/
+│   └── fraud_detection/
 │       ├── config/
 │       │   └── settings.py          # Settings dataclass (frozen)
 │       ├── data/

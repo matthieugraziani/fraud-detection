@@ -11,10 +11,10 @@ import plotly.graph_objects as go
 import streamlit as st
 from numpy.typing import NDArray
 
-from anomaly_detection.config import settings
-from anomaly_detection.data.loader import load_csv
-from anomaly_detection.evaluation.metrics import evaluate, find_best_threshold
-from anomaly_detection.models import (
+from fraud_detection.config import settings
+from fraud_detection.data.loader import load_csv
+from fraud_detection.evaluation.metrics import evaluate, find_best_threshold
+from fraud_detection.models import (
     AnomalyDetector,
     AutoencoderDetector,
     IsolationForestDetector,
@@ -109,7 +109,7 @@ def run() -> None:
                     model = AutoencoderDetector().fit(X_normal)
 
                 else:
-                    from anomaly_detection.models import LSTMAEDetector
+                    from fraud_detection.models import LSTMAEDetector
                     model = LSTMAEDetector().fit(X_normal)
                 model.save(Path("models") / f"{model_name}.pkl")
                 st.success("Modèle entraîné et sauvegardé")

@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from anomaly_detection.models import IsolationForestDetector
-from anomaly_detection.serving import api as api_module
-from anomaly_detection.serving.api import app
+from fraud_detection.models import IsolationForestDetector
+from fraud_detection.serving import api as api_module
+from fraud_detection.serving.api import app
 
 
 @pytest.fixture(autouse=True)

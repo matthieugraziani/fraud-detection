@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from anomaly_detection.config import settings
+from fraud_detection.config import settings
 
 logger = logging.getLogger(__name__)
 

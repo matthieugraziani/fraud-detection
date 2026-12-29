@@ -9,7 +9,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from sklearn.preprocessing import RobustScaler
 
-from anomaly_detection.config import settings
+from fraud_detection.config import settings
 
 logger = logging.getLogger(__name__)
 

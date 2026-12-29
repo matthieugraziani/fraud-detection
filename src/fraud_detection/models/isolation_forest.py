@@ -9,8 +9,8 @@ from numpy.typing import NDArray
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import MinMaxScaler
 
-from anomaly_detection.config import settings
-from anomaly_detection.models.base import AnomalyDetector
+from fraud_detection.config import settings
+from fraud_detection.models.base import AnomalyDetector
 
 logger = logging.getLogger(__name__)
 

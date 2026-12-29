@@ -1,12 +1,12 @@
 """Chargement et préparation des données."""
 
-from anomaly_detection.data.features import (
+from fraud_detection.data.features import (
     add_lag_features,
     add_rolling_features,
     build_sequences,
     normalize,
 )
-from anomaly_detection.data.loader import generate_synthetic, load_csv, load_parquet
+from fraud_detection.data.loader import generate_synthetic, load_csv, load_parquet
 
 __all__ = [
     "load_csv",

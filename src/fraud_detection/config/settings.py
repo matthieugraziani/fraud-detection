@@ -46,7 +46,7 @@ class Settings:
 
     # MLflow
     mlflow_tracking_uri: str = "http://localhost:5000"
-    mlflow_experiment: str = "anomaly-detection"
+    mlflow_experiment: str = "fraud-detection"
 
 
 # Instance globale partagée

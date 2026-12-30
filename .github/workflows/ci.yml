@@ -52,6 +52,7 @@ jobs:
       - name: Ruff
         run: |
           ruff check src tests
+          ruff format --diff src/fraud_detection/serving/dashboard.py
           ruff format --check src tests
 
       - name: MyPy

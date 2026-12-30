@@ -130,6 +130,26 @@ ad-dashboard
 
 Chargez un CSV depuis la barre latérale. Le modèle sélectionné doit être entraîné ou présent dans `models/`.
 
+## Docker
+
+Les deux images peuvent être construites depuis la racine du dépôt :
+
+```bash
+docker build -f docker/Dockerfile.api -t fraud-detection-api .
+docker build -f docker/Dockerfile.dashboard -t fraud-detection-dashboard .
+```
+
+Après avoir entraîné ou obtenu les modèles, placez les artefacts attendus (`isolation_forest.pkl`, `autoencoder.pkl`, `lstm_ae.pkl`) dans le dossier local `models/`. Le dossier est monté en lecture seule dans les conteneurs :
+
+```bash
+docker compose up --build
+```
+
+- API : http://localhost:8000/docs
+- Dashboard : http://localhost:8501
+
+Les images ne contiennent aucun modèle entraîné. Le volume `./models` permet de fournir les artefacts au runtime sans les intégrer à l'image.
+
 ## Structure
 
 ```text
@@ -149,6 +169,11 @@ fraud-detection/
 │   └── serving/
 ├── tests/
 ├── docker/
+│   ├── Dockerfile.api
+│   └── Dockerfile.dashboard
+├── docker-compose.yml
+├── docs/
+│   └── architecture.md
 └── pyproject.toml
 ```
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fraud_detection.config import settings
@@ -115,7 +115,7 @@ def predict(req: PredictRequest) -> PredictResponse:
 
 
 @app.post("/threshold/{model_name}", tags=["configuration"])
-def update_threshold(model_name: str, threshold: float = Field(ge=0.0, le=1.0)) -> dict[str, str]:
+def update_threshold(model_name: str, threshold: float = Query(..., ge=0.0, le=1.0)) -> dict[str, str]:
     """Met à jour le seuil de classification d'un modèle."""
     if model_name not in _model_cache:
         raise HTTPException(status_code=404, detail=f"Modèle '{model_name}' non chargé")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -200,7 +199,7 @@ def run() -> None:
         st.subheader("Échantillons détectés comme anomalies")
         anomaly_idx = np.where(labels == 1)[0]
         if len(anomaly_idx) > 0:
-            df_anomalies = cast(pd.DataFrame, df.iloc[anomaly_idx, :]).copy()
+            df_anomalies = df.iloc[anomaly_idx, :].copy()
             df_anomalies["score"] = scores[anomaly_idx]
             df_anomalies = df_anomalies.sort_values("score", ascending=False)
             st.dataframe(df_anomalies.head(50), width="stretch")

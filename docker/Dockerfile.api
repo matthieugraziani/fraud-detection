@@ -1,15 +1,19 @@
 FROM python:3.11-slim
 
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/src
+
 WORKDIR /app
 
-COPY pyproject.toml .
-COPY src/ src/
-COPY models/ models/
+RUN python -m pip install --upgrade pip
 
-RUN pip install --no-cache-dir -e . && \
-    pip install --no-cache-dir uvicorn[standard]
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
+
+RUN python -m pip install . && mkdir -p /app/models
 
 EXPOSE 8000
 
-CMD ["uvicorn", "fraud_detection.serving.api:app", \
-     "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+CMD ["uvicorn", "fraud_detection.serving.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

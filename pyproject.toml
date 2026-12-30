@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fraud-detection"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pipeline de détection d'anomalies : Isolation Forest, Autoencoder, LSTM-AE"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-keywords = ["fraud-detection", "machine-learning", "pytorch", "mlflow"]
+keywords = ["fraud-detection", "anomaly-detection", "machine-learning", "pytorch", "mlflow"]
 
 dependencies = [
     "scikit-learn>=1.4",

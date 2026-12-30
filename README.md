@@ -1,198 +1,161 @@
-# <div align="center"> Fraud Detection </p>
+# Fraud Detection
 
 <div align="center">
 
-[![CI](https://github.com/matthieugraziani/anomaly-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/matthieugraziani/anomaly-detection/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
+[![CI](https://github.com/matthieugraziani/fraud-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/matthieugraziani/fraud-detection/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MLflow](https://img.shields.io/badge/tracking-MLflow-orange.svg)](https://mlflow.org/)
 
 </div>
 
-Ce projet est une réponse moderne et industrielle à la détection de fraude. Au lieu de traiter le sujet uniquement sous l'angle mathématique, il encapsule la science des données dans une architecture logicielle solide, facilitant la transition du prototype (Kaggle/Notebooks) à la production (API/Dashboard).
+Pipeline de détection d'anomalies et de fraude par apprentissage non supervisé, avec benchmark de modèles, API FastAPI et dashboard Streamlit. Le dépôt vise une architecture reproductible allant de l'exploration des données à l'inférence.
 
----
+## Fonctionnalités
 
-## 1. Fonctionnalités
+- **Modèles** : Isolation Forest, Autoencoder PyTorch et LSTM Autoencoder.
+- **Évaluation** : ROC-AUC, Average Precision, F1, précision et rappel.
+- **Préparation des données** : normalisation RobustScaler, variables retardées et statistiques glissantes.
+- **Serving** : API REST FastAPI et dashboard Streamlit.
+- **MLOps** : suivi MLflow, sauvegarde des modèles et CI GitHub Actions.
 
-- **3 modèles** : Isolation Forest, Autoencoder (PyTorch), LSTM-Autoencoder
-- **Benchmark reproductible** : comparaison AUC-ROC, F1, Average Precision via MLflow
-- **Feature engineering** : rolling statistics, lags, normalisation RobustScaler
-- **API REST** (FastAPI) avec endpoint `/predict` et gestion du seuil par modèle
-- **Dashboard** (Streamlit) : visualisation des scores, seuil interactif, table des anomalies
-- **CI/CD** GitHub Actions : lint (Ruff + mypy), tests (pytest + couverture), benchmark manuel
+## Architecture
 
----
-
-## 2. Architecture
-
-```
-Données (CSV / kagglehub / synthétique)
-        │
-        ▼
-Feature engineering ──► Normalisation (RobustScaler)
-        │
-        ├──► Isolation Forest   (sklearn)
-        ├──► Autoencoder        (PyTorch — reconstruction error)
-        └──► LSTM-AE            (PyTorch — séquences temporelles)
-                │
-                ▼
-        Benchmark + MLflow
-                │
-        ┌───────┴────────┐
-        ▼                ▼
-    FastAPI          Streamlit
-   /predict          Dashboard
+```text
+CSV / données synthétiques
+          |
+          v
+   Chargement + features
+          |
+          v
+ RobustScaler (fit train)
+          |
+          +------ Isolation Forest
+          +------ Autoencoder
+          +------ LSTM Autoencoder
+          |
+          v
+ Évaluation + MLflow
+       /       \
+      v         v
+  FastAPI    Streamlit
 ```
 
----
+## Installation
 
-## 3. Installation
+Python 3.10 ou supérieur est requis.
 
 ```bash
 git clone https://github.com/matthieugraziani/fraud-detection.git
 cd fraud-detection
-pip install -e ".[dev]"
+python -m venv .venv
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# Linux / macOS
+source .venv/bin/activate
+
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
 ```
 
-### 3.1. Données
+## Données
 
-Le projet utilise le dataset **Credit Card Fraud** (Kaggle) — 284 807 transactions, 492 fraudes (0.17%).
+Le benchmark utilise le jeu de données Credit Card Fraud (Kaggle, 284 807 transactions dont 492 fraudes). Le téléchargement Kaggle nécessite un jeton API configuré localement. Ne commitez jamais `kaggle.json` ni vos identifiants.
 
-```bash
-pip install kagglehub
-```
-
-Le téléchargement est automatique au premier lancement : si `data/raw/creditcard.csv` est absent,
-`load_csv` appelle `kagglehub.dataset_download("mlg-ulb/creditcardfraud")` et copie le fichier.
-
-Prérequis : fichier `~/.kaggle/kaggle.json` avec vos credentials API
-(Kaggle → Account → API → *Create New Token*).
-
-Ou utiliser le générateur de données synthétiques intégré (aucune clé requise) :
+Pour tester sans compte Kaggle :
 
 ```bash
 python -c "from fraud_detection.data.loader import generate_synthetic; generate_synthetic()"
 ```
 
----
+Cela génère un fichier synthétique dans `data/raw/`.
 
-## 4. Utilisation
+## Utilisation
 
-### 4.1. Notebooks
-
-```
-notebooks/
-├── 01_eda.ipynb                  # Analyse exploratoire, distribution, corrélations
-├── 02_feature_engineering.ipynb  # Rolling stats, lags, séquences LSTM
-└── 03_benchmark_models.ipynb     # Entraînement, courbes ROC/PR, comparaison
-```
-
-### 4.2. Benchmark en ligne de commande
+### Tests et qualité
 
 ```bash
-python -m anomaly_detection.evaluation.benchmark \
-    --data data/raw/creditcard.csv \
-    --target Class \
-    --experiment fraud-detection
+ruff check src tests
+ruff format --check src tests
+mypy --explicit-package-bases --config-file pyproject.toml src/fraud_detection
+pytest tests -q --cov=fraud_detection
 ```
 
-Résultats disponibles dans l'interface MLflow :
+### Benchmark
+
+```bash
+python -m fraud_detection.evaluation.benchmark \
+  --data data/raw/creditcard.csv \
+  --target Class \
+  --experiment fraud-detection
+```
+
+Pour suivre les expériences, lancez MLflow dans un terminal :
 
 ```bash
 mlflow ui --port 5000
 ```
 
-### 4.3. API FastAPI
+### API FastAPI
 
 ```bash
 uvicorn fraud_detection.serving.api:app --reload --port 8000
-# ou via le script installé :
+# ou
 ad-api
 ```
+
+- `GET /health`
+- `POST /predict`
+- `POST /threshold/{model_name}?threshold=0.7`
+
+Exemple :
 
 ```bash
 curl -X POST http://localhost:8000/predict \
   -H "Content-Type: application/json" \
-  -d '{"features": [[0.1, -1.2, 0.8, 0.3]], "model_name": "isolation_forest"}'
+  -d '{"features":[[0.1,-1.2,0.8,0.3]],"model_name":"isolation_forest"}'
 ```
 
-Endpoints disponibles : `GET /health`, `POST /predict`, `POST /threshold/{model_name}`.
+Le nombre et l'ordre des features envoyées doivent correspondre exactement à ceux utilisés lors de l'entraînement du modèle.
 
-### 4.4. Dashboard Streamlit
+### Dashboard
 
 ```bash
 streamlit run src/fraud_detection/serving/dashboard.py
-# ou via le script installé :
+# ou
 ad-dashboard
 ```
 
----
+Chargez un CSV depuis la barre latérale. Le modèle sélectionné doit être entraîné ou présent dans `models/`.
 
-## 5. Benchmark — résultats sur creditcard.csv
+## Structure
 
-| Modèle           | AUC-ROC | Average Precision | F1 (seuil opt.) |
-|------------------|---------|-------------------|-----------------|
-| Isolation Forest | 0.947   | 0.312             | 0.271           |
-| Autoencoder      | 0.962   | 0.401             | 0.318           |
-| LSTM-AE          | 0.971   | 0.453             | 0.347           |
-
-> Résultats reproductibles avec `seed=42` et les hyperparamètres par défaut de `settings.py`.
-
----
-
-## 6. Tests
-
-```bash
-pytest tests/ --cov=src --cov-report=term-missing
-```
-
-La CI exécute automatiquement lint + tests sur chaque push vers `main` ou `develop`.
-Le workflow `benchmark.yml` est déclenché manuellement (`workflow_dispatch`) avec le choix du dataset (`synthetic` ou `creditcard`).
-
----
-
-## 6. Structure du projet
-
-```
+```text
 fraud-detection/
-├── pyproject.toml
-├── README.md
 ├── .github/workflows/
-│   ├── ci.yml           # lint (Ruff, mypy) + tests (pytest)
-│   └── benchmark.yml    # benchmark manuel avec upload des modèles
-├── data/
-│   └── raw/             # ignoré par git (creditcard.csv ou synthetic.csv)
+│   ├── ci.yml
+│   └── benchmark.yml
 ├── notebooks/
 │   ├── 01_eda.ipynb
 │   ├── 02_feature_engineering.ipynb
 │   └── 03_benchmark_models.ipynb
-├── src/
-│   └── fraud_detection/
-│       ├── config/
-│       │   └── settings.py          # Settings dataclass (frozen)
-│       ├── data/
-│       │   ├── loader.py            # load_csv, download_kaggle_dataset, generate_synthetic
-│       │   └── features.py          # rolling stats, lags, build_sequences, normalize
-│       ├── models/
-│       │   ├── base.py              # AnomalyDetector ABC (fit / score_samples / save / load)
-│       │   ├── isolation_forest.py
-│       │   ├── autoencoder.py
-│       │   └── lstm_ae.py
-│       ├── evaluation/
-│       │   ├── metrics.py           # evaluate, find_best_threshold
-│       │   └── benchmark.py         # pipeline complet + MLflow tracking
-│       └── serving/
-│           ├── api.py               # FastAPI — /predict, /health, /threshold
-│           └── dashboard.py         # Streamlit — visualisation interactive
-└── tests/
-    ├── test_features.py
-    ├── test_models.py
-    └── test_api.py
+├── src/fraud_detection/
+│   ├── config/
+│   ├── data/
+│   ├── evaluation/
+│   ├── models/
+│   └── serving/
+├── tests/
+├── docker/
+└── pyproject.toml
 ```
 
----
+## Limites et précautions
 
-## 7. Licence
+Les résultats de détection dépendent du dataset, de la séparation train/test, de la calibration du seuil et de la dérive des données. Les scores présentés dans un benchmark ne constituent pas une garantie de performance en production. Le seuil doit être calibré sur un jeu de validation distinct, et non optimisé sur le jeu de test final.
 
-MIT
+## Licence
+
+MIT.

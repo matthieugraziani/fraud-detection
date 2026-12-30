@@ -4,41 +4,68 @@ on:
   workflow_dispatch:
     inputs:
       dataset:
-        description: "Dataset à utiliser (synthetic | creditcard)"
+        description: "Dataset à utiliser"
         required: true
-        default: "synthetic"
+        type: choice
+        options:
+          - synthetic
+          - creditcard
+        default: synthetic
+
+permissions:
+  contents: read
 
 jobs:
   benchmark:
     name: Benchmark complet
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
           cache: pip
-      - run: pip install -e .
 
-      - name: Générer données synthétiques
-        if: github.event.inputs.dataset == 'synthetic'
+      - name: Install CPU-only PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install project
+        run: python -m pip install -e .
+
+      - name: Generate synthetic data
+        if: inputs.dataset == 'synthetic'
         run: |
-          mkdir -p data/raw
-          python -c "
-          from fraud_detection.data.loader import generate_synthetic
-          generate_synthetic(n_normal=5000, n_anomaly=100)
-          "
+          python -c "from fraud_detection.data.loader import generate_synthetic; generate_synthetic(n_normal=5000, n_anomaly=100)"
 
-      - name: Lancer le benchmark
+      - name: Download Kaggle dataset
+        if: inputs.dataset == 'creditcard'
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
         run: |
-          python -m fraud_detection.evaluation.benchmark \
-            --data data/raw/synthetic.csv \
-            --target label \
-            --experiment ci-benchmark
+          test -n "$KAGGLE_USERNAME" && test -n "$KAGGLE_KEY" || {
+            echo "::error::Configure KAGGLE_USERNAME and KAGGLE_KEY repository secrets."
+            exit 1
+          }
+          python -c "from fraud_detection.data.loader import download_kaggle_dataset; download_kaggle_dataset()"
 
-      - name: Upload artefacts
+      - name: Run benchmark
+        run: |
+          if [ "${{ inputs.dataset }}" = "synthetic" ]; then
+            DATA_PATH=data/raw/synthetic.csv
+            TARGET=label
+          else
+            DATA_PATH=data/raw/creditcard.csv
+            TARGET=Class
+          fi
+          python -m fraud_detection.evaluation.benchmark --data "$DATA_PATH" --target "$TARGET" --experiment ci-benchmark
+
+      - name: Upload benchmark models
         uses: actions/upload-artifact@v4
         with:
-          name: benchmark-results
+          name: benchmark-models-${{ inputs.dataset }}
           path: models/
+          if-no-files-found: error
           retention-days: 30

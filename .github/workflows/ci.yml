@@ -4,15 +4,25 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     strategy:
+      fail-fast: false
       matrix:
-        python-version: [ "3.10", "3.11", "3.12" ]
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
       - name: Checkout
@@ -27,26 +37,25 @@ jobs:
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
-      # ⚠️ IMPORTANT : install du package en mode editable
+      # Install the CPU wheel explicitly to avoid downloading hundreds of MB
+      # of unused CUDA libraries on GitHub-hosted CPU runners.
+      - name: Install CPU-only PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Install project (dev)
-        run: pip install -e ".[dev]"
+        run: python -m pip install -e ".[dev]"
 
-      # sanity check (très important en CI)
       - name: Import check
-        run: python -c "import fraud_detection"
-
-      # Lint
-      - name: Ruff
-        run: ruff check src tests
-
-      # Type checking
-      - name: MyPy
         run: |
-          python -m mypy \
-            --explicit-package-bases \
-            --config-file pyproject.toml \
-            src/fraud_detection
+          python -c "import fraud_detection; import fraud_detection.serving.api"
 
-      # Tests
+      - name: Ruff
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+
+      - name: MyPy
+        run: python -m mypy --explicit-package-bases --config-file pyproject.toml src/fraud_detection
+
       - name: Pytest
-        run: pytest tests -q --disable-warnings --maxfail=1
+        run: python -m pytest tests -q --disable-warnings --maxfail=1 --cov=fraud_detection --cov-report=term-missing

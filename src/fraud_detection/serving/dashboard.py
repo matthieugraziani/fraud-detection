@@ -76,7 +76,7 @@ def run() -> None:
                 "autoencoder": "Autoencoder",
                 "lstm_ae": "LSTM-AE",
             }[x],
-        )
+        ) or "isolation_forest"
         threshold = st.slider("Seuil de détection", 0.0, 1.0, settings.default_threshold, 0.01)
         train_mode = st.checkbox("Entraîner un nouveau modèle", value=False)
 

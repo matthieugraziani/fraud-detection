@@ -85,6 +85,7 @@ def run() -> None:
         st.info("Veuillez charger un fichier CSV pour commencer.")
         return
 
+    assert data_path is not None
     df, y = load_data(data_path, target_col)
     X = df.select_dtypes(include="number").values.astype(np.float32)
 

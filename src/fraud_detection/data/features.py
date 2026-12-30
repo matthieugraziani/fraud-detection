@@ -33,7 +33,7 @@ def add_rolling_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.
         new_cols,
         settings.rolling_windows,
     )
-    return pd.DataFrame(result)
+    return result
 
 
 def add_lag_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.DataFrame:

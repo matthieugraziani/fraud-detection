@@ -68,15 +68,18 @@ def run() -> None:
             data_path = str(upload_path)
         target_col = st.text_input("Colonne cible", value="Class")
 
-        model_name = st.selectbox(
-            "Modèle",
-            ["isolation_forest", "autoencoder", "lstm_ae"],
-            format_func=lambda x: {
-                "isolation_forest": "Isolation Forest",
-                "autoencoder": "Autoencoder",
-                "lstm_ae": "LSTM-AE",
-            }[x],
-        ) or "isolation_forest"
+        model_name = (
+            st.selectbox(
+                "Modèle",
+                ["isolation_forest", "autoencoder", "lstm_ae"],
+                format_func=lambda x: {
+                    "isolation_forest": "Isolation Forest",
+                    "autoencoder": "Autoencoder",
+                    "lstm_ae": "LSTM-AE",
+                }[x],
+            )
+            or "isolation_forest"
+        )
         threshold = st.slider(
             "Seuil de détection",
             0.0,

@@ -77,7 +77,9 @@ def run() -> None:
                 "lstm_ae": "LSTM-AE",
             }[x],
         ) or "isolation_forest"
-        threshold = st.slider("Seuil de détection", 0.0, 1.0, settings.default_threshold, 0.01)
+        threshold = st.slider(
+            "Seuil de détection", 0.0, 1.0, settings.default_threshold, 0.01
+        )
         train_mode = st.checkbox("Entraîner un nouveau modèle", value=False)
 
     # ── Chargement données ────────────────────────────────────────────────────
@@ -173,7 +175,9 @@ def run() -> None:
                 )
             else:
                 fig.add_trace(go.Histogram(x=scores, nbinsx=50, marker_color="#378ADD"))
-            fig.add_vline(x=threshold, line_dash="dash", line_color="red", annotation_text="seuil")
+            fig.add_vline(
+                x=threshold, line_dash="dash", line_color="red", annotation_text="seuil"
+            )
             fig.update_layout(barmode="overlay", height=350, margin=dict(t=10, b=10))
             st.plotly_chart(fig, width="stretch")
 
@@ -192,7 +196,9 @@ def run() -> None:
                 )
             )
             fig2.add_hline(y=threshold, line_dash="dash", line_color="red")
-            fig2.update_layout(height=350, margin=dict(t=10, b=10), yaxis_title="Score d'anomalie")
+            fig2.update_layout(
+                height=350, margin=dict(t=10, b=10), yaxis_title="Score d'anomalie"
+            )
             st.plotly_chart(fig2, width="stretch")
 
         # ── Table des anomalies détectées ─────────────────────────────────────

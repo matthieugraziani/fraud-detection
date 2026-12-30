@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import cast
 from pathlib import Path
 from typing import cast
 
@@ -40,7 +41,7 @@ def load_model(name: str) -> AnomalyDetector | None:
 
 @st.cache_data
 def load_data(
-    path: str | None,
+    path: str,
     target_col: str,
 ) -> tuple[pd.DataFrame, pd.Series | None]:
     if not path:
@@ -82,11 +83,10 @@ def run() -> None:
         train_mode = st.checkbox("Entraîner un nouveau modèle", value=False)
 
     # ── Chargement données ────────────────────────────────────────────────────
-    if data_path is None:
+    if not isinstance(data_path, str) or not data_path:
         st.info("Veuillez charger un fichier CSV pour commencer.")
         return
 
-    assert data_path is not None
     df, y = load_data(data_path, target_col)
     X = df.select_dtypes(include="number").values.astype(np.float32)
 
@@ -201,7 +201,7 @@ def run() -> None:
         st.subheader("Échantillons détectés comme anomalies")
         anomaly_idx = np.where(labels == 1)[0]
         if len(anomaly_idx) > 0:
-            df_anomalies = df.iloc[anomaly_idx].copy()
+            df_anomalies = cast(pd.DataFrame, df.iloc[anomaly_idx, :]).copy()
             df_anomalies["score"] = scores[anomaly_idx]
             df_anomalies = df_anomalies.sort_values("score", ascending=False)
             st.dataframe(df_anomalies.head(50), width="stretch")

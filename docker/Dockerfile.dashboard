@@ -10,5 +10,5 @@ RUN pip install --no-cache-dir -e .
 
 EXPOSE 8501
 
-CMD ["streamlit", "run", "src/anomaly_detection/serving/dashboard.py", \
+CMD ["streamlit", "run", "src/fraud_detection/serving/dashboard.py", \
      "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]

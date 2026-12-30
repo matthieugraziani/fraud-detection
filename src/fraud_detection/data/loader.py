@@ -21,6 +21,7 @@ _KAGGLE_FILENAME = "creditcard.csv"
 # Téléchargement Kaggle
 # ---------------------------------------------------------------------------
 
+
 def download_kaggle_dataset(
     dest_dir: Path | None = None,
     *,
@@ -85,6 +86,7 @@ def download_kaggle_dataset(
 # Chargement CSV / Parquet
 # ---------------------------------------------------------------------------
 
+
 def load_csv(
     path: str | Path,
     target_col: str | None = None,
@@ -106,8 +108,7 @@ def load_csv(
             except (OSError, RuntimeError) as exc:
                 logger.error("Téléchargement impossible : %s", exc)
                 raise FileNotFoundError(
-                    f"Fichier introuvable et téléchargement échoué : {path}\n"
-                    f"Détail : {exc}"
+                    f"Fichier introuvable et téléchargement échoué : {path}\nDétail : {exc}"
                 ) from exc
         else:
             raise FileNotFoundError(f"Fichier introuvable : {path}")
@@ -120,7 +121,9 @@ def load_csv(
         y = df.pop(target_col)
         logger.info(
             "Cible '%s' extraite — %d positifs (%.2f%%)",
-            target_col, y.sum(), y.mean() * 100,
+            target_col,
+            y.sum(),
+            y.mean() * 100,
         )
 
     return df, y
@@ -143,6 +146,7 @@ def load_parquet(
 # Génération synthétique (fallback)
 # ---------------------------------------------------------------------------
 
+
 def generate_synthetic(
     n_normal: int = 5000,
     n_anomaly: int = 100,
@@ -157,10 +161,7 @@ def generate_synthetic(
     rng = np.random.default_rng(settings.seed)
 
     X_normal = rng.standard_normal((n_normal, n_features))
-    X_anomaly = (
-        rng.standard_normal((n_anomaly, n_features)) * 3
-        + rng.uniform(-4, 4, n_features)
-    )
+    X_anomaly = rng.standard_normal((n_anomaly, n_features)) * 3 + rng.uniform(-4, 4, n_features)
 
     X = np.vstack([X_normal, X_anomaly])
     y = np.concatenate([np.zeros(n_normal), np.ones(n_anomaly)])
@@ -177,6 +178,8 @@ def generate_synthetic(
 
     logger.info(
         "Dataset généré — %d normaux / %d anomalies (%.1f%%)",
-        n_normal, n_anomaly, n_anomaly / (n_normal + n_anomaly) * 100,
+        n_normal,
+        n_anomaly,
+        n_anomaly / (n_normal + n_anomaly) * 100,
     )
     return df, labels

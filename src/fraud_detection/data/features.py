@@ -13,6 +13,7 @@ from fraud_detection.config import settings
 
 logger = logging.getLogger(__name__)
 
+
 def add_rolling_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.DataFrame:
     """Ajoute des statistiques glissantes (mean, std, min, max) pour chaque fenêtre."""
     cols = cols or [c for c in df.columns if df[c].dtype in (np.float64, np.float32, np.int64)]
@@ -47,6 +48,7 @@ def add_lag_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.Data
     new_cols = result.shape[1] - df.shape[1]
     logger.info("Lag features ajoutées : +%d colonnes (lags %s)", new_cols, settings.lag_periods)
     return pd.DataFrame(result)
+
 
 def normalize(
     X_train: NDArray[np.float32],

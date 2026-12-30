@@ -110,6 +110,7 @@ def run() -> None:
 
                 else:
                     from fraud_detection.models import LSTMAEDetector
+
                     model = LSTMAEDetector().fit(X_normal)
                 model.save(Path("models") / f"{model_name}.pkl")
                 st.success("Modèle entraîné et sauvegardé")
@@ -118,8 +119,7 @@ def run() -> None:
         model = load_model(model_name)
         if model is None:
             st.warning(
-                f"Aucun modèle '{model_name}' trouvé. "
-                "Activer 'Entraîner un nouveau modèle'."
+                f"Aucun modèle '{model_name}' trouvé. Activer 'Entraîner un nouveau modèle'."
             )
 
     # ── Prédictions ───────────────────────────────────────────────────────────
@@ -135,7 +135,6 @@ def run() -> None:
             col_t1.metric("Seuil manuel", f"{threshold:.3f}")
             col_t2.metric("Seuil optimal (F1)", f"{auto_threshold:.3f}")
 
-            
             metrics = evaluate(labels_true, scores, threshold)
 
             st.subheader("Métriques")
@@ -154,19 +153,29 @@ def run() -> None:
             st.subheader("Distribution des scores")
             fig = go.Figure()
             if y is not None:
-                fig.add_trace(go.Histogram(
-                    x=scores[y.values == 0], name="Normal", opacity=0.7,
-                    marker_color="#1D9E75", nbinsx=50,
-                ))
-                fig.add_trace(go.Histogram(
-                    x=scores[y.values == 1], name="Anomalie", opacity=0.7,
-                    marker_color="#D85A30", nbinsx=50,
-                ))
+                fig.add_trace(
+                    go.Histogram(
+                        x=scores[y.values == 0],
+                        name="Normal",
+                        opacity=0.7,
+                        marker_color="#1D9E75",
+                        nbinsx=50,
+                    )
+                )
+                fig.add_trace(
+                    go.Histogram(
+                        x=scores[y.values == 1],
+                        name="Anomalie",
+                        opacity=0.7,
+                        marker_color="#D85A30",
+                        nbinsx=50,
+                    )
+                )
             else:
                 fig.add_trace(go.Histogram(x=scores, nbinsx=50, marker_color="#378ADD"))
             fig.add_vline(x=threshold, line_dash="dash", line_color="red", annotation_text="seuil")
             fig.update_layout(barmode="overlay", height=350, margin=dict(t=10, b=10))
-            st.plotly_chart(fig, width='stretch')
+            st.plotly_chart(fig, width="stretch")
 
         with col_g2:
             st.subheader("Scores dans le temps")
@@ -174,14 +183,17 @@ def run() -> None:
             sample = min(len(scores), 2000)
             idx_s = np.random.choice(len(scores), sample, replace=False)
             colors = ["#D85A30" if labels[i] else "#1D9E75" for i in idx_s]
-            fig2 = go.Figure(go.Scatter(
-                x=idx[idx_s], y=scores[idx_s], mode="markers",
-                marker=dict(color=colors, size=3, opacity=0.6),
-            ))
+            fig2 = go.Figure(
+                go.Scatter(
+                    x=idx[idx_s],
+                    y=scores[idx_s],
+                    mode="markers",
+                    marker=dict(color=colors, size=3, opacity=0.6),
+                )
+            )
             fig2.add_hline(y=threshold, line_dash="dash", line_color="red")
-            fig2.update_layout(height=350, margin=dict(t=10, b=10),
-                               yaxis_title="Score d'anomalie")
-            st.plotly_chart(fig2, width='stretch')
+            fig2.update_layout(height=350, margin=dict(t=10, b=10), yaxis_title="Score d'anomalie")
+            st.plotly_chart(fig2, width="stretch")
 
         # ── Table des anomalies détectées ─────────────────────────────────────
         st.subheader("Échantillons détectés comme anomalies")
@@ -190,7 +202,7 @@ def run() -> None:
             df_anomalies = df.iloc[anomaly_idx].copy()
             df_anomalies["score"] = scores[anomaly_idx]
             df_anomalies = df_anomalies.sort_values("score", ascending=False)
-            st.dataframe(df_anomalies.head(50), width='stretch')
+            st.dataframe(df_anomalies.head(50), width="stretch")
         else:
             st.info("Aucune anomalie détectée avec ce seuil.")
 

@@ -37,12 +37,8 @@ def evaluate(
         "auc_roc": float(roc_auc_score(y_true, scores)),
         "average_precision": float(average_precision_score(y_true, scores)),
         "f1": float(f1_score(y_true, y_pred, zero_division=0)),
-        "precision": float(
-            np.sum((y_pred == 1) & (y_true == 1)) / max(np.sum(y_pred == 1), 1)
-        ),
-        "recall": float(
-            np.sum((y_pred == 1) & (y_true == 1)) / max(np.sum(y_true == 1), 1)
-        ),
+        "precision": float(np.sum((y_pred == 1) & (y_true == 1)) / max(np.sum(y_pred == 1), 1)),
+        "recall": float(np.sum((y_pred == 1) & (y_true == 1)) / max(np.sum(y_true == 1), 1)),
         "threshold": threshold,
         "n_anomalies_detected": int(y_pred.sum()),
         "n_anomalies_true": int(y_true.sum()),
@@ -67,7 +63,7 @@ def find_best_threshold(
     precisions, recalls, thresholds = precision_recall_curve(y_true, scores)
 
     beta = 1.0 if metric == "f1" else 0.5
-    beta2 = beta ** 2
+    beta2 = beta**2
 
     with np.errstate(divide="ignore", invalid="ignore"):
         f_scores = np.where(

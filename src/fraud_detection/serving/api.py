@@ -17,6 +17,7 @@ from fraud_detection.models.base import AnomalyDetector
 
 logger = logging.getLogger(__name__)
 
+
 class PredictRequest(BaseModel):
     """Corps de la requête de prédiction."""
 

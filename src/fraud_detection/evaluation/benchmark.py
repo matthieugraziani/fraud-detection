@@ -87,12 +87,14 @@ def run_benchmark(
             metrics = evaluate(y_test, scores, threshold)
 
             # Log MLflow
-            mlflow.log_params({
-                "model": detector.name,
-                "n_train": len(X_train_normal),
-                "n_test": len(X_test),
-                "threshold": threshold,
-            })
+            mlflow.log_params(
+                {
+                    "model": detector.name,
+                    "n_train": len(X_train_normal),
+                    "n_test": len(X_test),
+                    "threshold": threshold,
+                }
+            )
             mlflow.log_metrics({k: v for k, v in metrics.items() if isinstance(v, float)})
 
             # Sauvegarde du modèle
@@ -112,11 +114,7 @@ def run_benchmark(
     df_results = df_results.set_index("model")
 
     print("\n=== Résultats benchmark ===")
-    print(
-        df_results[
-            ["auc_roc", "average_precision", "f1", "precision", "recall"]
-        ].to_string()
-    )
+    print(df_results[["auc_roc", "average_precision", "f1", "precision", "recall"]].to_string())
 
     return df_results
 

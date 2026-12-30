@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 def add_rolling_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.DataFrame:
     """Ajoute des statistiques glissantes (mean, std, min, max) pour chaque fenêtre."""
     cols = cols or [c for c in df.columns if df[c].dtype in (np.float64, np.float32, np.int64)]
-    result = df.copy()
+    result: pd.DataFrame = df.copy()
 
     for w in settings.rolling_windows:
         for col in cols:
@@ -39,7 +39,7 @@ def add_rolling_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.
 def add_lag_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.DataFrame:
     """Ajoute des features décalées dans le temps."""
     cols = cols or [c for c in df.columns if df[c].dtype in (np.float64, np.float32, np.int64)]
-    result = df.copy()
+    result: pd.DataFrame = df.copy()
 
     for lag in settings.lag_periods:
         for col in cols:

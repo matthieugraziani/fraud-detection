@@ -17,11 +17,13 @@ from fraud_detection.models.base import AnomalyDetector
 
 logger = logging.getLogger(__name__)
 
+
 class PredictRequest(BaseModel):
     """Corps de la requête de prédiction."""
 
     features: list[list[float]] = Field(
         ...,
+        min_length=1,
         description="Matrice de features — shape (n_samples, n_features)",
         examples=[[[0.1, -1.2, 0.8, 0.3]]],
     )
@@ -42,7 +44,6 @@ class HealthResponse(BaseModel):
     models_loaded: list[str]
 
 
-# Cache des modèles chargés en mémoire
 _model_cache: dict[str, AnomalyDetector] = {}
 _thresholds: dict[str, float] = {}
 
@@ -61,22 +62,20 @@ def _load_model(name: str) -> AnomalyDetector:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Charge les modèles disponibles au démarrage."""
-    model_names = ["isolation_forest", "autoencoder", "lstm_ae"]
-    for name in model_names:
+    for name in ("isolation_forest", "autoencoder", "lstm_ae"):
         try:
             _load_model(name)
-            _thresholds[name] = settings.default_threshold
+            _thresholds.setdefault(name, settings.default_threshold)
         except FileNotFoundError:
             logger.warning("Modèle '%s' non disponible (lancer le benchmark d'abord)", name)
     logger.info("API prête — modèles chargés : %s", list(_model_cache))
     yield
-    _model_cache.clear()
 
 
 app = FastAPI(
-    title="Anomaly Detection API",
-    description="Détection d'anomalies temps réel — Isolation Forest, Autoencoder, LSTM-AE",
-    version="0.1.0",
+    title="Fraud Detection API",
+    description="Détection d'anomalies — Isolation Forest, Autoencoder, LSTM-AE",
+    version="0.1.1",
     lifespan=lifespan,
 )
 
@@ -91,16 +90,21 @@ def predict(req: PredictRequest) -> PredictResponse:
     """Prédit les anomalies pour un batch de samples."""
     try:
         model = _load_model(req.model_name)
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    X = np.array(req.features, dtype=np.float32)
-    if X.ndim != 2:
-        raise HTTPException(status_code=422, detail="features doit être une matrice 2D")
+    X = np.asarray(req.features, dtype=np.float32)
+    if X.ndim != 2 or X.shape[0] == 0 or X.shape[1] == 0:
+        raise HTTPException(status_code=422, detail="features doit être une matrice 2D non vide")
+    if not np.isfinite(X).all():
+        raise HTTPException(status_code=422, detail="features contient des valeurs non finies")
 
     threshold = _thresholds.get(req.model_name, settings.default_threshold)
-    scores = model.score_samples(X).tolist()
-    labels = [int(s >= threshold) for s in scores]
+    try:
+        scores = model.score_samples(X).tolist()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    labels = [int(score >= threshold) for score in scores]
 
     return PredictResponse(
         scores=scores,
@@ -111,19 +115,17 @@ def predict(req: PredictRequest) -> PredictResponse:
 
 
 @app.post("/threshold/{model_name}", tags=["configuration"])
-def update_threshold(model_name: str, threshold: float) -> dict[str, str]:
+def update_threshold(model_name: str, threshold: float = Field(ge=0.0, le=1.0)) -> dict[str, str]:
     """Met à jour le seuil de classification d'un modèle."""
     if model_name not in _model_cache:
         raise HTTPException(status_code=404, detail=f"Modèle '{model_name}' non chargé")
-    if not 0.0 <= threshold <= 1.0:
-        raise HTTPException(status_code=422, detail="threshold ∈ [0, 1]")
     _thresholds[model_name] = threshold
     return {"message": f"Seuil de '{model_name}' mis à jour : {threshold}"}
 
 
 def run() -> None:
     uvicorn.run(
-        "anomaly_detection.serving.api:app",
+        "fraud_detection.serving.api:app",
         host=settings.api_host,
         port=settings.api_port,
         reload=False,

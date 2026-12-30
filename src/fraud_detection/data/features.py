@@ -40,7 +40,7 @@ def add_rolling_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.
 def add_lag_features(df: pd.DataFrame, cols: list[str] | None = None) -> pd.DataFrame:
     """Ajoute des features décalées dans le temps."""
     cols = cols or [c for c in df.columns if df[c].dtype in (np.float64, np.float32, np.int64)]
-    result = cast(pd.DataFrame, df.copy())
+    result = df.copy()
 
     for lag in settings.lag_periods:
         for col in cols:

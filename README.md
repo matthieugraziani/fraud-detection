@@ -14,10 +14,10 @@ Pipeline de détection d'anomalies et de fraude par apprentissage non supervisé
 ## Fonctionnalités
 
 - **Modèles** : Isolation Forest, Autoencoder PyTorch et LSTM Autoencoder.
-- **Évaluation** : ROC-AUC, Average Precision, F1, précision et rappel.
+- **Évaluation** : ROC-AUC, Average Precision, F1, précision, rappel, spécificité et balanced accuracy.
 - **Préparation des données** : normalisation RobustScaler, variables retardées et statistiques glissantes.
 - **Serving** : API REST FastAPI et dashboard Streamlit.
-- **MLOps** : suivi MLflow, sauvegarde des modèles et CI GitHub Actions.
+- **MLOps** : suivi MLflow, versionnement des exécutions, comparaison des métriques et détection de régression.
 
 ## Architecture
 
@@ -83,20 +83,45 @@ mypy --explicit-package-bases --config-file pyproject.toml src/fraud_detection
 pytest tests -q --cov=fraud_detection
 ```
 
-### Benchmark
+### Benchmark et suivi des versions
+
+Démarrez MLflow dans un terminal :
+
+```bash
+mlflow ui --port 5000
+```
+
+Puis lancez le benchmark :
 
 ```bash
 python -m fraud_detection.evaluation.benchmark \
   --data data/raw/creditcard.csv \
   --target Class \
-  --experiment fraud-detection
+  --experiment fraud-detection \
+  --model-version 0.1.1
 ```
 
-Pour suivre les expériences, lancez MLflow dans un terminal :
+Chaque exécution est enregistrée dans MLflow avec le nom et la version du modèle, les métriques de test, le seuil calibré sur validation et l'identifiant de l'exécution de référence. La version du package installé est utilisée si `--model-version` n'est pas renseigné.
+
+La comparaison est effectuée séparément pour chaque modèle (Isolation Forest, Autoencoder, LSTM-AE). Une baisse relative supérieure à 5 % sur AUC-ROC, Average Precision ou F1 est signalée comme une régression. Pour faire échouer le benchmark en cas de régression :
 
 ```bash
-mlflow ui --port 5000
+python -m fraud_detection.evaluation.benchmark \
+  --data data/raw/creditcard.csv \
+  --target Class \
+  --experiment fraud-detection \
+  --regression-tolerance 0.05 \
+  --fail-on-regression
 ```
+
+Consultez l'historique complet et exportez-le en CSV :
+
+```bash
+python -m fraud_detection.tracking.report --experiment fraud-detection
+python -m fraud_detection.tracking.report --experiment fraud-detection --output reports/model-performance.csv
+```
+
+L'interface MLflow (`http://localhost:5000`) permet également d'explorer les exécutions, les paramètres, les métriques et les artefacts sauvegardés.
 
 ### API FastAPI
 
@@ -166,7 +191,8 @@ fraud-detection/
 │   ├── data/
 │   ├── evaluation/
 │   ├── models/
-│   └── serving/
+│   ├── serving/
+│   └── tracking/
 ├── tests/
 ├── docker/
 │   ├── Dockerfile.api
@@ -180,6 +206,8 @@ fraud-detection/
 ## Limites et précautions
 
 Les résultats de détection dépendent du dataset, de la séparation train/test, de la calibration du seuil et de la dérive des données. Les scores présentés dans un benchmark ne constituent pas une garantie de performance en production. Le seuil doit être calibré sur un jeu de validation distinct, et non optimisé sur le jeu de test final.
+
+La détection de régression compare des exécutions du même modèle au sein d'une même expérience MLflow. Pour une comparaison fiable, utilisez le même dataset, la même stratégie de séparation et des versions de données identifiées. Une variation de données peut expliquer une variation de métriques sans changement du modèle.
 
 ## Licence
 

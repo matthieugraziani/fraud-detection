@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import mlflow
@@ -30,6 +31,10 @@ from fraud_detection.models import (
     AutoencoderDetector,
     IsolationForestDetector,
     LSTMAEDetector,
+)
+from fraud_detection.tracking.performance import (
+    compare_performance,
+    get_latest_model_run,
 )
 
 logger = logging.getLogger(__name__)
@@ -84,18 +89,36 @@ def _split_dataset(
     return X_train_normal, X_validation, y_validation, X_test, y_test
 
 
+def _resolve_model_version(model_version: str | None) -> str:
+    """Utilise la version fournie ou celle du package installé."""
+    if model_version:
+        return model_version
+    try:
+        return version("fraud-detection")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def run_benchmark(
     data_path: str | Path,
     target_col: str,
     experiment_name: str = settings.mlflow_experiment,
     test_size: float = 0.2,
     validation_size: float = 0.2,
+    model_version: str | None = None,
+    regression_tolerance: float = 0.05,
+    fail_on_regression: bool = False,
 ) -> pd.DataFrame:
-    """Entraîne sur train, calibre le seuil sur validation et évalue sur test.
+    """Entraîne, évalue et compare les modèles à leur dernière exécution MLflow.
 
-    Returns:
-        DataFrame de comparaison des résultats
+    Les seuils sont calibrés sur validation et les métriques finales sur test.
+    Une régression est signalée lorsqu'une métrique suivie baisse de plus que
+    regression_tolerance par rapport à la dernière exécution du même modèle.
     """
+    if not 0.0 <= regression_tolerance < 1.0:
+        raise ValueError("regression_tolerance doit être comprise entre 0 inclus et 1 exclu.")
+
+    resolved_version = _resolve_model_version(model_version)
     df, y = load_csv(data_path, target_col)
     if y is None:
         raise ValueError(f"Colonne cible '{target_col}' introuvable")
@@ -131,9 +154,12 @@ def run_benchmark(
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
     mlflow.set_experiment(experiment_name)
 
-    results = []
+    results: list[dict[str, str | float]] = []
+    regressed_models: list[str] = []
     for detector in detectors:
         logger.info("=== %s ===", detector.name)
+        baseline = get_latest_model_run(experiment_name, detector.name)
+
         with mlflow.start_run(run_name=detector.name):
             detector.fit(X_train_scaled)
 
@@ -144,25 +170,60 @@ def run_benchmark(
             # Le jeu de test intervient une seule fois pour l'évaluation finale.
             test_scores = detector.score_samples(X_test_scaled)
             metrics = evaluate(y_test, test_scores, threshold)
+            comparison = compare_performance(
+                metrics,
+                baseline,
+                tolerance=regression_tolerance,
+            )
 
             mlflow.log_params(
                 {
                     "model": detector.name,
+                    "model_version": resolved_version,
                     "n_train": len(X_train_normal),
                     "n_validation": len(X_validation),
                     "n_test": len(X_test),
                     "threshold": threshold,
+                    "regression_tolerance": regression_tolerance,
                 }
             )
-            mlflow.log_metrics({k: v for k, v in metrics.items() if isinstance(v, float)})
+            mlflow.set_tags(
+                {
+                    "model_name": detector.name,
+                    "model_version": resolved_version,
+                    "performance_status": comparison.status,
+                }
+            )
+            if baseline is not None:
+                mlflow.set_tag("baseline_run_id", baseline.run_id)
+
+            mlflow.log_metrics({key: value for key, value in metrics.items()})
+            mlflow.log_metrics(
+                {f"delta_{key}": value for key, value in comparison.deltas.items()}
+            )
 
             model_path = Path("models") / f"{detector.name}.pkl"
             detector.save(model_path)
             mlflow.log_artifact(str(model_path))
 
-            results.append({"model": detector.name, **metrics})
+            result: dict[str, str | float] = {
+                "model": detector.name,
+                "model_version": resolved_version,
+                "performance_status": comparison.status,
+                "baseline_run_id": baseline.run_id if baseline is not None else "",
+                **metrics,
+            }
+            result.update(
+                {f"delta_{key}": value for key, value in comparison.deltas.items()}
+            )
+            results.append(result)
+
+            if comparison.regression_detected:
+                regressed_models.append(detector.name)
+
             logger.info(
-                "AUC-ROC=%.4f, AP=%.4f, F1=%.4f",
+                "%s — AUC-ROC=%.4f, AP=%.4f, F1=%.4f",
+                comparison.status,
                 metrics["auc_roc"],
                 metrics["average_precision"],
                 metrics["f1"],
@@ -172,7 +233,23 @@ def run_benchmark(
     df_results = df_results.set_index("model")
 
     print("\n=== Résultats benchmark ===")
-    print(df_results[["auc_roc", "average_precision", "f1", "precision", "recall"]].to_string())
+    print(
+        df_results[
+            [
+                "model_version",
+                "performance_status",
+                "auc_roc",
+                "average_precision",
+                "f1",
+                "precision",
+                "recall",
+            ]
+        ].to_string()
+    )
+
+    if fail_on_regression and regressed_models:
+        names = ", ".join(regressed_models)
+        raise RuntimeError(f"Régression de performance détectée pour : {names}")
 
     return df_results
 
@@ -182,9 +259,28 @@ def main() -> None:
     parser.add_argument("--data", required=True, help="Chemin vers le CSV")
     parser.add_argument("--target", required=True, help="Nom de la colonne cible")
     parser.add_argument("--experiment", default=settings.mlflow_experiment)
+    parser.add_argument("--model-version", default=None, help="Version à associer aux modèles")
+    parser.add_argument(
+        "--regression-tolerance",
+        type=float,
+        default=0.05,
+        help="Baisse relative maximale tolérée avant alerte (défaut : 0.05)",
+    )
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="Retourne un code d'échec si une régression est détectée",
+    )
     args = parser.parse_args()
 
-    run_benchmark(args.data, args.target, args.experiment)
+    run_benchmark(
+        args.data,
+        args.target,
+        args.experiment,
+        model_version=args.model_version,
+        regression_tolerance=args.regression_tolerance,
+        fail_on_regression=args.fail_on_regression,
+    )
 
 
 if __name__ == "__main__":

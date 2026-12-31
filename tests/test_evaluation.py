@@ -57,9 +57,8 @@ def test_split_dataset_trains_only_on_normal_observations(
         random_state=42,
     )
 
-    # Les observations normales ont été construites avant les anomalies.
-    assert len(X_train) < int(np.sum(y == 0))
-    assert np.max(X_train[:, 0]) < np.max(X[y == 1, 0]) + 20
+    normal_rows = {tuple(row) for row in X[y == 0]}
+    assert all(tuple(row) in normal_rows for row in X_train)
 
 
 @pytest.mark.parametrize(

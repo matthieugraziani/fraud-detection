@@ -101,7 +101,7 @@ def run_benchmark(
         raise ValueError(f"Colonne cible '{target_col}' introuvable")
 
     X = df.select_dtypes(include="number").values.astype(np.float32)
-    y_np = y.values.astype(np.int32)
+    y_np: NDArray[np.int32] = np.asarray(y.to_numpy(), dtype=np.int32)
 
     (
         X_train_normal,

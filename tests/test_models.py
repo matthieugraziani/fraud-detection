@@ -41,9 +41,7 @@ class TestIsolationForest:
         model = IsolationForestDetector(n_estimators=10)
         assert model.fit(normal_data) is model
 
-    def test_scores_follow_contract(
-        self, normal_data: np.ndarray, test_data: np.ndarray
-    ) -> None:
+    def test_scores_follow_contract(self, normal_data: np.ndarray, test_data: np.ndarray) -> None:
         model = IsolationForestDetector(n_estimators=10).fit(normal_data)
         _assert_score_contract(model.score_samples(test_data), len(test_data))
 
@@ -85,7 +83,10 @@ class TestAutoencoder:
             AutoencoderDetector().score_samples(test_data)
 
     def test_save_and_load_preserves_scores(
-        self, normal_data: np.ndarray, test_data: np.ndarray, tmp_path: pytest.TempPathFactory
+        self,
+        normal_data: np.ndarray,
+        test_data: np.ndarray,
+        tmp_path: Path,
     ) -> None:
         model = AutoencoderDetector(epochs=2, batch_size=64).fit(normal_data)
         expected = model.score_samples(test_data)
@@ -107,7 +108,7 @@ class TestLSTMAE:
             LSTMAEDetector(seq_len=5).score_samples(normal_data)
 
     def test_save_and_load_preserves_scores(
-        self, normal_data: np.ndarray, tmp_path: pytest.TempPathFactory
+        self, normal_data: np.ndarray, tmp_path: Path
     ) -> None:
         model = LSTMAEDetector(seq_len=5, epochs=2, batch_size=32).fit(normal_data)
         expected = model.score_samples(normal_data)

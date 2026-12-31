@@ -88,6 +88,7 @@ class AutoencoderDetector(AnomalyDetector):
                     "Epoch %d/%d — loss=%.6f", epoch + 1, self.epochs, total_loss / len(loader)
                 )
 
+        # Calibrer le scaler sur les erreurs de reconstruction
         errors = self._reconstruction_errors(X)
         self._scaler.fit(errors.reshape(-1, 1))
         self._fitted = True

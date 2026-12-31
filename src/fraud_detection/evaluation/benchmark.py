@@ -183,6 +183,7 @@ def run_benchmark(
             # Le seuil est calibré sur validation, jamais sur le jeu de test.
             validation_scores = detector.score_samples(X_validation)
             threshold = find_best_threshold(y_validation, validation_scores)
+            detector.set_threshold(threshold)
 
             # Le jeu de test intervient une seule fois pour l'évaluation finale.
             test_scores = detector.score_samples(X_test)

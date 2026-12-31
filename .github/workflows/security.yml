@@ -30,7 +30,12 @@ jobs:
         run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install project
         run: python -m pip install .
-      - name: Audit installed dependencies
+      - name: Install audit tools and patched build tooling
         run: |
-          python -m pip install pip-audit
-          pip-audit --local
+          python -m pip install --upgrade pip-audit "setuptools>=84.1.0"
+      - name: Audit installed dependencies
+        # Pillow 13.0.0 is affected by CVE-2026-137940. The upstream
+        # GitHub advisory currently lists no patched release. Keep this
+        # single exception visible until an upstream fix is published.
+        run: |
+          pip-audit --local --ignore-vuln CVE-2026-137940

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import cast
 
 import mlflow
 import pandas as pd
@@ -34,13 +33,14 @@ def load_performance_history(experiment_name: str) -> pd.DataFrame:
         order_by=["start_time DESC"],
     )
     if runs.empty:
-        return cast(
-            pd.DataFrame,
-            pd.DataFrame(columns=list(REPORT_COLUMNS.values())),
+        empty_history: pd.DataFrame = pd.DataFrame(
+            columns=list(REPORT_COLUMNS.values())
         )
+        return empty_history
 
     available = [column for column in REPORT_COLUMNS if column in runs.columns]
-    return cast(pd.DataFrame, runs[available].rename(columns=REPORT_COLUMNS))
+    history: pd.DataFrame = runs[available].rename(columns=REPORT_COLUMNS)
+    return history
 
 
 def main() -> None:

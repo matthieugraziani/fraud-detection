@@ -65,7 +65,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     for name in ("isolation_forest", "autoencoder", "lstm_ae"):
         try:
             model = _load_model(name)
-            _thresholds.setdefault(name, model.threshold or settings.default_threshold)
+            saved_threshold = (
+                model.threshold if model.threshold is not None else settings.default_threshold
+            )
+            _thresholds.setdefault(name, saved_threshold)
         except FileNotFoundError:
             logger.warning("Modèle '%s' non disponible (lancer le benchmark d'abord)", name)
     logger.info("API prête — modèles chargés : %s", list(_model_cache))
@@ -108,7 +111,10 @@ def predict(req: PredictRequest) -> PredictResponse:
     if not np.isfinite(X).all():
         raise HTTPException(status_code=422, detail="features contient des valeurs non finies")
 
-    threshold = _thresholds.get(req.model_name, model.threshold or settings.default_threshold)
+    saved_threshold = (
+        model.threshold if model.threshold is not None else settings.default_threshold
+    )
+    threshold = _thresholds.get(req.model_name, saved_threshold)
     try:
         scores = model.score_samples(X).tolist()
     except ValueError as exc:

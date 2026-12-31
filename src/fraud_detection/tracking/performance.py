@@ -31,15 +31,19 @@ class PerformanceComparison:
 def get_latest_model_run(
     experiment_name: str,
     model_name: str,
+    dataset_fingerprint: str,
 ) -> ModelRunBaseline | None:
-    """Retourne la dernière exécution du modèle, ou None si aucun historique."""
+    """Retourne la dernière exécution du modèle sur le même dataset."""
     experiment = mlflow.get_experiment_by_name(experiment_name)
     if experiment is None:
         return None
 
     runs = mlflow.search_runs(
         experiment_ids=[experiment.experiment_id],
-        filter_string=f"tags.model_name = '{model_name}'",
+        filter_string=(
+            f"tags.model_name = '{model_name}' "
+            f"AND tags.dataset_fingerprint = '{dataset_fingerprint}'"
+        ),
         order_by=["start_time DESC"],
         max_results=1,
     )

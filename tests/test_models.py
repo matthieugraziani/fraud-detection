@@ -119,7 +119,6 @@ class TestLSTMAE:
         np.testing.assert_allclose(loaded.score_samples(normal_data), expected)
 
 
-
 def test_preprocessor_and_threshold_survive_model_reload(
     normal_data: np.ndarray,
     test_data: np.ndarray,
@@ -134,6 +133,9 @@ def test_preprocessor_and_threshold_survive_model_reload(
     model.set_threshold(0.37)
 
     expected_scores = model.score_samples(test_data)
+    with pytest.raises(ValueError, match="Nombre de features"):
+        model.score_samples(test_data[:, :-1])
+
     path = tmp_path / "isolation_forest_with_preprocessing.pkl"
     model.save(path)
 

@@ -33,9 +33,7 @@ def load_performance_history(experiment_name: str) -> pd.DataFrame:
         order_by=["start_time DESC"],
     )
     if runs.empty:
-        empty_history: pd.DataFrame = pd.DataFrame(
-            columns=list(REPORT_COLUMNS.values())
-        )
+        empty_history: pd.DataFrame = pd.DataFrame(columns=list(REPORT_COLUMNS.values()))
         return empty_history
 
     available = [column for column in REPORT_COLUMNS if column in runs.columns]

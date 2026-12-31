@@ -1,6 +1,14 @@
 name: Benchmark
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/benchmark.yml"
+      - "pyproject.toml"
+      - "src/fraud_detection/evaluation/**"
+      - "src/fraud_detection/models/**"
   workflow_dispatch:
     inputs:
       dataset:
@@ -14,6 +22,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  DATASET: ${{ github.event.inputs.dataset || 'synthetic' }}
 
 jobs:
   benchmark:
@@ -35,16 +46,16 @@ jobs:
         run: python -m pip install -e .
 
       - name: Install Kaggle client
-        if: inputs.dataset == 'creditcard'
+        if: env.DATASET == 'creditcard'
         run: python -m pip install kagglehub
 
       - name: Generate synthetic data
-        if: inputs.dataset == 'synthetic'
+        if: env.DATASET == 'synthetic'
         run: |
           python -c "from fraud_detection.data.loader import generate_synthetic; generate_synthetic(n_normal=5000, n_anomaly=100)"
 
       - name: Download Kaggle dataset
-        if: inputs.dataset == 'creditcard'
+        if: env.DATASET == 'creditcard'
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
@@ -75,7 +86,7 @@ jobs:
 
       - name: Run benchmark
         run: |
-          if [ "${{ inputs.dataset }}" = "synthetic" ]; then
+          if [ "$DATASET" = "synthetic" ]; then
             DATA_PATH=data/raw/synthetic.csv
             TARGET=label
           else
@@ -87,7 +98,7 @@ jobs:
       - name: Upload benchmark models
         uses: actions/upload-artifact@v7
         with:
-          name: benchmark-models-${{ inputs.dataset }}
+          name: benchmark-models-${{ env.DATASET }}
           path: models/
           if-no-files-found: error
           retention-days: 30

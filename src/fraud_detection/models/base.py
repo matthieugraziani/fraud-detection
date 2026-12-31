@@ -65,8 +65,7 @@ class AnomalyDetector(abc.ABC):
         expected_features = len(self.feature_names or ())
         if expected_features and X.shape[1] != expected_features:
             raise ValueError(
-                f"Nombre de features invalide : {X.shape[1]} reçu, "
-                f"{expected_features} attendu."
+                f"Nombre de features invalide : {X.shape[1]} reçu, {expected_features} attendu."
             )
 
         return np.asarray(scaler.transform(X), dtype=np.float32)

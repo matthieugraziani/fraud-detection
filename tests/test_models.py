@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -59,7 +61,7 @@ class TestIsolationForest:
         assert score_anomaly > score_normal
 
     def test_save_and_load_preserves_scores(
-        self, normal_data: np.ndarray, test_data: np.ndarray, tmp_path: pytest.TempPathFactory
+        self, normal_data: np.ndarray, test_data: np.ndarray, tmp_path: Path
     ) -> None:
         model = IsolationForestDetector(n_estimators=10).fit(normal_data)
         expected = model.score_samples(test_data)

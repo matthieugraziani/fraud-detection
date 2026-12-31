@@ -1,7 +1,7 @@
 """Benchmark multi-modèles avec tracking MLflow.
 
 Usage :
-    python -m anomaly_detection.evaluation.benchmark \
+    python -m fraud_detection.evaluation.benchmark \
         --data data/raw/creditcard.csv \
         --target Class
 """
@@ -15,6 +15,7 @@ from pathlib import Path
 import mlflow
 import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 from sklearn.model_selection import train_test_split
 
 from fraud_detection.config import settings
@@ -35,18 +36,66 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 
+def _split_dataset(
+    X: NDArray[np.float32],
+    y: NDArray[np.int32],
+    test_size: float,
+    validation_size: float,
+    random_state: int,
+) -> tuple[
+    NDArray[np.float32],
+    NDArray[np.float32],
+    NDArray[np.int32],
+    NDArray[np.float32],
+    NDArray[np.int32],
+]:
+    """Sépare les données en train, validation et test stratifiés.
+
+    validation_size représente la proportion du jeu train+validation.
+    Seules les observations normales du jeu train sont retournées pour
+    l'apprentissage non supervisé.
+    """
+    if not 0.0 < test_size < 1.0:
+        raise ValueError("test_size doit être compris entre 0 et 1.")
+    if not 0.0 < validation_size < 1.0:
+        raise ValueError("validation_size doit être compris entre 0 et 1.")
+    if set(np.unique(y).tolist()) != {0, 1}:
+        raise ValueError("La cible doit contenir les deux classes 0 (normal) et 1 (anomalie).")
+
+    X_train_val, X_test, y_train_val, y_test = train_test_split(
+        X,
+        y,
+        test_size=test_size,
+        random_state=random_state,
+        stratify=y,
+    )
+    X_train, X_validation, y_train, y_validation = train_test_split(
+        X_train_val,
+        y_train_val,
+        test_size=validation_size,
+        random_state=random_state,
+        stratify=y_train_val,
+    )
+
+    X_train_normal = X_train[y_train == 0]
+    if len(X_train_normal) == 0:
+        raise ValueError("Aucune observation normale disponible pour entraîner les modèles.")
+
+    return X_train_normal, X_validation, y_validation, X_test, y_test
+
+
 def run_benchmark(
     data_path: str | Path,
     target_col: str,
     experiment_name: str = settings.mlflow_experiment,
     test_size: float = 0.2,
+    validation_size: float = 0.2,
 ) -> pd.DataFrame:
-    """Entraîne et évalue les 3 modèles, log les résultats dans MLflow.
+    """Entraîne sur train, calibre le seuil sur validation et évalue sur test.
 
     Returns:
         DataFrame de comparaison des résultats
     """
-    # Chargement
     df, y = load_csv(data_path, target_col)
     if y is None:
         raise ValueError(f"Colonne cible '{target_col}' introuvable")
@@ -54,17 +103,25 @@ def run_benchmark(
     X = df.select_dtypes(include="number").values.astype(np.float32)
     y_np = y.values.astype(np.int32)
 
-    # Split train/test (l'entraînement se fait sur les normaux uniquement)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y_np, test_size=test_size, random_state=settings.seed, stratify=y_np
+    (
+        X_train_normal,
+        X_validation,
+        y_validation,
+        X_test,
+        y_test,
+    ) = _split_dataset(
+        X,
+        y_np,
+        test_size=test_size,
+        validation_size=validation_size,
+        random_state=settings.seed,
     )
-    X_train_normal = X_train[y_train == 0]
 
-    # Normalisation
-    X_train_scaled, X_test_scaled, _ = normalize(X_train_normal, X_test)
-    assert X_test_scaled is not None
+    # Le scaler est ajusté exclusivement sur les observations normales du train.
+    X_train_scaled, X_validation_scaled, scaler = normalize(X_train_normal, X_validation)
+    assert X_validation_scaled is not None
+    X_test_scaled = scaler.transform(X_test).astype(np.float32)
 
-    # Modèles à benchmarker
     detectors: list[AnomalyDetector] = [
         IsolationForestDetector(),
         AutoencoderDetector(),
@@ -78,26 +135,27 @@ def run_benchmark(
     for detector in detectors:
         logger.info("=== %s ===", detector.name)
         with mlflow.start_run(run_name=detector.name):
-            # Entraînement
             detector.fit(X_train_scaled)
 
-            # Scoring
-            scores = detector.score_samples(X_test_scaled)
-            threshold = find_best_threshold(y_test, scores)
-            metrics = evaluate(y_test, scores, threshold)
+            # Le seuil est calibré sur validation, jamais sur le jeu de test.
+            validation_scores = detector.score_samples(X_validation_scaled)
+            threshold = find_best_threshold(y_validation, validation_scores)
 
-            # Log MLflow
+            # Le jeu de test intervient une seule fois pour l'évaluation finale.
+            test_scores = detector.score_samples(X_test_scaled)
+            metrics = evaluate(y_test, test_scores, threshold)
+
             mlflow.log_params(
                 {
                     "model": detector.name,
                     "n_train": len(X_train_normal),
+                    "n_validation": len(X_validation),
                     "n_test": len(X_test),
                     "threshold": threshold,
                 }
             )
             mlflow.log_metrics({k: v for k, v in metrics.items() if isinstance(v, float)})
 
-            # Sauvegarde du modèle
             model_path = Path("models") / f"{detector.name}.pkl"
             detector.save(model_path)
             mlflow.log_artifact(str(model_path))

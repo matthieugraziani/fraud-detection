@@ -38,6 +38,18 @@ class AnomalyDetector(abc.ABC):
         self._preprocessor = scaler
         self._feature_names = tuple(feature_names)
 
+    def set_threshold(self, threshold: float) -> None:
+        """Enregistre le seuil calibré pour l'inférence."""
+        if not 0.0 <= threshold <= 1.0:
+            raise ValueError("Le seuil doit être compris entre 0 et 1.")
+        self._threshold = float(threshold)
+
+    @property
+    def threshold(self) -> float | None:
+        """Retourne le seuil enregistré, si disponible."""
+        value = getattr(self, "_threshold", None)
+        return cast(float | None, value)
+
     @property
     def feature_names(self) -> tuple[str, ...] | None:
         """Retourne les noms des features enregistrées, si disponibles."""

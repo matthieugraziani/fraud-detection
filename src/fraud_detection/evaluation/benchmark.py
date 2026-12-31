@@ -215,9 +215,7 @@ def run_benchmark(
                 mlflow.set_tag("baseline_run_id", baseline.run_id)
 
             mlflow.log_metrics(metrics)
-            mlflow.log_metrics(
-                {f"delta_{key}": value for key, value in comparison.deltas.items()}
-            )
+            mlflow.log_metrics({f"delta_{key}": value for key, value in comparison.deltas.items()})
 
             model_path = Path("models") / f"{detector.name}.pkl"
             detector.save(model_path)
@@ -230,9 +228,7 @@ def run_benchmark(
                 "baseline_run_id": baseline.run_id if baseline is not None else "",
                 **metrics,
             }
-            result.update(
-                {f"delta_{key}": value for key, value in comparison.deltas.items()}
-            )
+            result.update({f"delta_{key}": value for key, value in comparison.deltas.items()})
             results.append(result)
 
             if comparison.regression_detected:

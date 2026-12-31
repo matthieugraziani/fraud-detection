@@ -58,11 +58,14 @@ source .venv/bin/activate
 
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
+
+# Facultatif : téléchargement du dataset Kaggle
+python -m pip install -e ".[kaggle]"
 ```
 
 ## Données
 
-Le benchmark utilise le jeu de données Credit Card Fraud (Kaggle, 284 807 transactions dont 492 fraudes). Le téléchargement Kaggle nécessite un jeton API configuré localement. Ne commitez jamais `kaggle.json` ni vos identifiants.
+Le benchmark peut utiliser le jeu de données Credit Card Fraud (Kaggle, 284 807 transactions dont 492 fraudes). Pour le télécharger, installez l'extra facultatif `.[kaggle]` et configurez un jeton API local. Ne commitez jamais `kaggle.json` ni vos identifiants.
 
 Pour tester sans compte Kaggle :
 
@@ -71,6 +74,23 @@ python -c "from fraud_detection.data.loader import generate_synthetic; generate_
 ```
 
 Cela génère un fichier synthétique dans `data/raw/`.
+
+### Démonstration reproductible sans Kaggle
+
+Après l'installation, générez un jeu synthétique puis lancez MLflow dans un premier terminal :
+
+```bash
+python -c "from fraud_detection.data.loader import generate_synthetic; generate_synthetic(n_normal=5000, n_anomaly=100)"
+mlflow ui --host 127.0.0.1 --port 5000
+```
+
+Dans un second terminal, à la racine du dépôt :
+
+```bash
+python -m fraud_detection.evaluation.benchmark --data data/raw/synthetic.csv --target label --experiment fraud-detection-demo
+```
+
+Le benchmark crée les artefacts `models/isolation_forest.pkl`, `models/autoencoder.pkl` et `models/lstm_ae.pkl`. Chaque artefact contient désormais le détecteur, le `RobustScaler`, l'ordre des colonnes et le seuil calibré sur validation. L'inférence reçoit les données brutes et applique automatiquement le même prétraitement que pendant l'entraînement. Après cette mise à jour, relancez le benchmark pour régénérer les anciens artefacts qui ne contiennent pas ces informations.
 
 ## Utilisation
 
@@ -140,10 +160,10 @@ Exemple :
 ```bash
 curl -X POST http://localhost:8000/predict \
   -H "Content-Type: application/json" \
-  -d '{"features":[[0.1,-1.2,0.8,0.3]],"model_name":"isolation_forest"}'
+  -d '{"features":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],"model_name":"isolation_forest"}'
 ```
 
-Le nombre et l'ordre des features envoyées doivent correspondre exactement à ceux utilisés lors de l'entraînement du modèle.
+Le nombre et l'ordre des features envoyées doivent correspondre exactement à ceux utilisés lors de l'entraînement du modèle. L'API applique automatiquement le prétraitement embarqué dans l'artefact et utilise par défaut le seuil calibré sur validation.
 
 ### Dashboard
 
@@ -153,7 +173,7 @@ streamlit run src/fraud_detection/serving/dashboard.py
 ad-dashboard
 ```
 
-Chargez un CSV depuis la barre latérale. Le modèle sélectionné doit être entraîné ou présent dans `models/`.
+Chargez un CSV depuis la barre latérale. Le modèle sélectionné doit être entraîné ou présent dans `models/`. Le dashboard vérifie que les colonnes numériques et leur ordre correspondent à ceux enregistrés dans le modèle ; il applique ensuite automatiquement le prétraitement sauvegardé. Les anciens artefacts doivent être régénérés avec le benchmark ou réentraînés depuis le dashboard.
 
 ## Docker
 

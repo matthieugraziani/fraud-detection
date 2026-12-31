@@ -65,7 +65,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     for name in ("isolation_forest", "autoencoder", "lstm_ae"):
         try:
             model = _load_model(name)
-            saved_threshold = model.threshold if model.threshold is not None else settings.default_threshold
+            if model.threshold is not None:
+                saved_threshold = model.threshold
+            else:
+                saved_threshold = settings.default_threshold
             _thresholds.setdefault(name, saved_threshold)
         except FileNotFoundError:
             logger.warning("Modèle '%s' non disponible (lancer le benchmark d'abord)", name)

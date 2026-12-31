@@ -9,6 +9,7 @@ Usage :
 from __future__ import annotations
 
 import argparse
+import hashlib
 import logging
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -99,6 +100,15 @@ def _resolve_model_version(model_version: str | None) -> str:
         return "unknown"
 
 
+def _fingerprint_dataset(data_path: str | Path) -> str:
+    """Calcule l'empreinte SHA-256 du CSV pour comparer des jeux identiques."""
+    digest = hashlib.sha256()
+    with Path(data_path).open("rb") as dataset_file:
+        for chunk in iter(lambda: dataset_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def run_benchmark(
     data_path: str | Path,
     target_col: str,
@@ -112,8 +122,8 @@ def run_benchmark(
     """Entraîne, évalue et compare les modèles à leur dernière exécution MLflow.
 
     Les seuils sont calibrés sur validation et les métriques finales sur test.
-    Une régression est signalée lorsqu'une métrique suivie baisse de plus que
-    regression_tolerance par rapport à la dernière exécution du même modèle.
+    La comparaison historique est limitée aux exécutions du même modèle et
+    du même fichier de données (empreinte SHA-256 identique).
     """
     if not 0.0 <= regression_tolerance < 1.0:
         raise ValueError("regression_tolerance doit être comprise entre 0 inclus et 1 exclu.")
@@ -123,6 +133,7 @@ def run_benchmark(
     if y is None:
         raise ValueError(f"Colonne cible '{target_col}' introuvable")
 
+    dataset_fingerprint = _fingerprint_dataset(data_path)
     X = df.select_dtypes(include="number").values.astype(np.float32)
     y_np: NDArray[np.int32] = np.asarray(y.to_numpy(), dtype=np.int32)
 
@@ -158,7 +169,11 @@ def run_benchmark(
     regressed_models: list[str] = []
     for detector in detectors:
         logger.info("=== %s ===", detector.name)
-        baseline = get_latest_model_run(experiment_name, detector.name)
+        baseline = get_latest_model_run(
+            experiment_name,
+            detector.name,
+            dataset_fingerprint,
+        )
 
         with mlflow.start_run(run_name=detector.name):
             detector.fit(X_train_scaled)
@@ -180,6 +195,7 @@ def run_benchmark(
                 {
                     "model": detector.name,
                     "model_version": resolved_version,
+                    "dataset_fingerprint": dataset_fingerprint,
                     "n_train": len(X_train_normal),
                     "n_validation": len(X_validation),
                     "n_test": len(X_test),
@@ -191,13 +207,14 @@ def run_benchmark(
                 {
                     "model_name": detector.name,
                     "model_version": resolved_version,
+                    "dataset_fingerprint": dataset_fingerprint,
                     "performance_status": comparison.status,
                 }
             )
             if baseline is not None:
                 mlflow.set_tag("baseline_run_id", baseline.run_id)
 
-            mlflow.log_metrics({key: value for key, value in metrics.items()})
+            mlflow.log_metrics(metrics)
             mlflow.log_metrics(
                 {f"delta_{key}": value for key, value in comparison.deltas.items()}
             )

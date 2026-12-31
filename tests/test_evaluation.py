@@ -1,4 +1,4 @@
-""""Tests de non-régression pour l'évaluation et le découpage du benchmark."""
+"""Tests de non-régression pour l'évaluation et le découpage du benchmark."""
 
 from __future__ import annotations
 
@@ -162,4 +162,3 @@ def test_find_best_threshold_rejects_unknown_metric() -> None:
 
     with pytest.raises(ValueError, match="f1"):
         find_best_threshold(y_true, scores, metric="accuracy")
-"

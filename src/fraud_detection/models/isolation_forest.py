@@ -54,6 +54,7 @@ class IsolationForestDetector(AnomalyDetector):
         if not self._fitted:
             raise RuntimeError("Appelez fit() avant score_samples()")
 
+        X = self._prepare_input(X)
         raw: NDArray[np.float32] = np.asarray(
             -self._model.score_samples(X),
             dtype=np.float32,

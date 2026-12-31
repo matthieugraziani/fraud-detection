@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from sklearn.preprocessing import RobustScaler
 
 from fraud_detection.models import (
     AutoencoderDetector,
@@ -116,3 +117,28 @@ class TestLSTMAE:
         loaded = LSTMAEDetector.load(path)
 
         np.testing.assert_allclose(loaded.score_samples(normal_data), expected)
+
+
+
+def test_preprocessor_and_threshold_survive_model_reload(
+    normal_data: np.ndarray,
+    test_data: np.ndarray,
+    tmp_path: Path,
+) -> None:
+    scaler = RobustScaler()
+    scaled_normal = scaler.fit_transform(normal_data).astype(np.float32)
+    feature_names = tuple(f"feature_{index}" for index in range(normal_data.shape[1]))
+
+    model = IsolationForestDetector(n_estimators=10).fit(scaled_normal)
+    model.set_preprocessor(scaler, feature_names)
+    model.set_threshold(0.37)
+
+    expected_scores = model.score_samples(test_data)
+    path = tmp_path / "isolation_forest_with_preprocessing.pkl"
+    model.save(path)
+
+    loaded = IsolationForestDetector.load(path)
+
+    np.testing.assert_allclose(loaded.score_samples(test_data), expected_scores)
+    assert loaded.feature_names == feature_names
+    assert loaded.threshold == pytest.approx(0.37)

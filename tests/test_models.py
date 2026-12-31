@@ -107,9 +107,7 @@ class TestLSTMAE:
         with pytest.raises(RuntimeError, match="fit"):
             LSTMAEDetector(seq_len=5).score_samples(normal_data)
 
-    def test_save_and_load_preserves_scores(
-        self, normal_data: np.ndarray, tmp_path: Path
-    ) -> None:
+    def test_save_and_load_preserves_scores(self, normal_data: np.ndarray, tmp_path: Path) -> None:
         model = LSTMAEDetector(seq_len=5, epochs=2, batch_size=32).fit(normal_data)
         expected = model.score_samples(normal_data)
         path = tmp_path / "lstm_ae.joblib"

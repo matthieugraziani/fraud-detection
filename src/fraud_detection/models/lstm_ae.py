@@ -65,7 +65,6 @@ class LSTMAEDetector(AnomalyDetector):
 
     def fit(self, X: NDArray[np.float32]) -> LSTMAEDetector:
         n_features = X.shape[1]
-        # Padding pour retourner un score par sample (pas par séquence)
         seqs = self._build_sequences(X)
         self._model = _LSTMAE(n_features, self.hidden_size, self.num_layers).to(self._device)
         optimizer = torch.optim.Adam(self._model.parameters(), lr=self.lr)
@@ -121,6 +120,7 @@ class LSTMAEDetector(AnomalyDetector):
         if not self._fitted or self._model is None:
             raise RuntimeError("Appelez fit() avant score_samples()")
         X = self._prepare_input(X)
+        # Padding pour retourner un score par sample (pas par séquence)
         seqs = self._build_sequences(X)
         seq_errors = self._seq_errors(seqs)
         # Les seq_len-1 premiers samples héritent du score de la première séquence

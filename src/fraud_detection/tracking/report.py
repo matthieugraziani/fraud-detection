@@ -42,7 +42,11 @@ def load_performance_history(experiment_name: str) -> pd.DataFrame:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Historique des performances MLflow")
     parser.add_argument("--experiment", default=settings.mlflow_experiment)
-    parser.add_argument("--output", type=Path, help="Chemin CSV facultatif pour exporter l'historique")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Chemin CSV facultatif pour exporter l'historique",
+    )
     args = parser.parse_args()
 
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)

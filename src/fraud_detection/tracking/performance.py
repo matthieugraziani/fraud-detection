@@ -50,7 +50,9 @@ def get_latest_model_run(
     if runs.empty:
         return None
 
-    row: pd.Series[object] = runs.iloc[0]
+    # pandas-stubs typent Series avec des scalaires autorisés ; l'annotation
+    # Series[object] est donc invalide. L'indexation iloc conserve le type inféré.
+    row = runs.iloc[0]
     metrics: dict[str, float] = {}
     for metric_name in MONITORED_METRICS:
         value = row.get(f"metrics.{metric_name}")

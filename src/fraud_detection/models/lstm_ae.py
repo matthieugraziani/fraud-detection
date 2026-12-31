@@ -119,6 +119,7 @@ class LSTMAEDetector(AnomalyDetector):
     def score_samples(self, X: NDArray[np.float32]) -> NDArray[np.float32]:
         if not self._fitted or self._model is None:
             raise RuntimeError("Appelez fit() avant score_samples()")
+        X = self._prepare_input(X)
         # Padding pour retourner un score par sample (pas par séquence)
         seqs = self._build_sequences(X)
         seq_errors = self._seq_errors(seqs)

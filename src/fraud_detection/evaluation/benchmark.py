@@ -134,7 +134,9 @@ def run_benchmark(
         raise ValueError(f"Colonne cible '{target_col}' introuvable")
 
     dataset_fingerprint = _fingerprint_dataset(data_path)
-    X = df.select_dtypes(include="number").values.astype(np.float32)
+    numeric_features = df.select_dtypes(include="number")
+    feature_names = numeric_features.columns.tolist()
+    X = numeric_features.values.astype(np.float32)
     y_np: NDArray[np.int32] = np.asarray(y.to_numpy(), dtype=np.int32)
 
     (
@@ -152,9 +154,7 @@ def run_benchmark(
     )
 
     # Le scaler est ajusté exclusivement sur les observations normales du train.
-    X_train_scaled, X_validation_scaled, scaler = normalize(X_train_normal, X_validation)
-    assert X_validation_scaled is not None
-    X_test_scaled = scaler.transform(X_test).astype(np.float32)
+    X_train_scaled, _, scaler = normalize(X_train_normal)
 
     detectors: list[AnomalyDetector] = [
         IsolationForestDetector(),
@@ -177,13 +177,16 @@ def run_benchmark(
 
         with mlflow.start_run(run_name=detector.name):
             detector.fit(X_train_scaled)
+            detector.set_preprocessor(scaler, feature_names)
 
+            # Le modèle applique lui-même le scaler sauvegardé à toute entrée brute.
             # Le seuil est calibré sur validation, jamais sur le jeu de test.
-            validation_scores = detector.score_samples(X_validation_scaled)
+            validation_scores = detector.score_samples(X_validation)
             threshold = find_best_threshold(y_validation, validation_scores)
+            detector.set_threshold(threshold)
 
             # Le jeu de test intervient une seule fois pour l'évaluation finale.
-            test_scores = detector.score_samples(X_test_scaled)
+            test_scores = detector.score_samples(X_test)
             metrics = evaluate(y_test, test_scores, threshold)
             comparison = compare_performance(
                 metrics,

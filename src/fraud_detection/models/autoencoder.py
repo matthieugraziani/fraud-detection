@@ -123,6 +123,7 @@ class AutoencoderDetector(AnomalyDetector):
     def score_samples(self, X: NDArray[np.float32]) -> NDArray[np.float32]:
         if not self._fitted or self._model is None:
             raise RuntimeError("Appelez fit() avant score_samples()")
+        X = self._prepare_input(X)
         errors = self._reconstruction_errors(X)
         scores = np.asarray(
             self._scaler.transform(errors.reshape(-1, 1)).flatten(),

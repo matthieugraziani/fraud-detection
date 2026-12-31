@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from sklearn.preprocessing import RobustScaler
 
 from fraud_detection.models import IsolationForestDetector
 from fraud_detection.serving import api as api_module
@@ -16,7 +17,10 @@ def mock_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """Injecte un modèle entraîné rapidement dans le cache de l'API."""
     rng = np.random.default_rng(0)
     X_train = rng.standard_normal((200, 5)).astype(np.float32)
-    model = IsolationForestDetector(n_estimators=10).fit(X_train)
+    scaler = RobustScaler().fit(X_train)
+    X_scaled = scaler.transform(X_train).astype(np.float32)
+    model = IsolationForestDetector(n_estimators=10).fit(X_scaled)
+    model.set_preprocessor(scaler, [f"feature_{i}" for i in range(X_train.shape[1])])
 
     monkeypatch.setitem(api_module._model_cache, "isolation_forest", model)
     monkeypatch.setitem(api_module._thresholds, "isolation_forest", 0.5)

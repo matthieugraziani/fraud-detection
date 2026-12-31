@@ -12,6 +12,7 @@ import streamlit as st
 from numpy.typing import NDArray
 
 from fraud_detection.config import settings
+from fraud_detection.data.features import normalize
 from fraud_detection.data.loader import load_csv
 from fraud_detection.evaluation.metrics import evaluate, find_best_threshold
 from fraud_detection.models import (
@@ -95,7 +96,9 @@ def run() -> None:
         return
 
     df, y = load_data(str(data_path), target_col)
-    X = df.select_dtypes(include="number").values.astype(np.float32)
+    numeric_features = df.select_dtypes(include="number")
+    feature_names = numeric_features.columns.tolist()
+    X = numeric_features.values.astype(np.float32)
 
     st.subheader("Aperçu des données")
     col1, col2, col3 = st.columns(3)
@@ -111,16 +114,19 @@ def run() -> None:
         if st.button("Lancer l'entraînement"):
             with st.spinner(f"Entraînement {model_name}…"):
                 X_normal = X[y.values == 0] if y is not None else X
+                X_normal_scaled, _, scaler = normalize(X_normal)
                 if model_name == "isolation_forest":
-                    model = IsolationForestDetector().fit(X_normal)
+                    model = IsolationForestDetector().fit(X_normal_scaled)
 
                 elif model_name == "autoencoder":
-                    model = AutoencoderDetector().fit(X_normal)
+                    model = AutoencoderDetector().fit(X_normal_scaled)
 
                 else:
                     from fraud_detection.models import LSTMAEDetector
 
-                    model = LSTMAEDetector().fit(X_normal)
+                    model = LSTMAEDetector().fit(X_normal_scaled)
+                model.set_preprocessor(scaler, feature_names)
+                model.set_threshold(settings.default_threshold)
                 model.save(Path("models") / f"{model_name}.pkl")
                 st.success("Modèle entraîné et sauvegardé")
                 st.cache_resource.clear()
@@ -133,6 +139,19 @@ def run() -> None:
 
     # ── Prédictions ───────────────────────────────────────────────────────────
     if model is not None:
+        if model.feature_names is None:
+            st.error(
+                "Ce modèle ne contient pas le prétraitement sauvegardé. "
+                "Relancez le benchmark ou entraînez un nouveau modèle depuis ce dashboard."
+            )
+            return
+        if tuple(feature_names) != model.feature_names:
+            st.error(
+                "Les colonnes du CSV ne correspondent pas à celles du modèle. "
+                "Vérifiez les noms et leur ordre."
+            )
+            return
+
         scores = model.score_samples(X)
 
         if y is not None:

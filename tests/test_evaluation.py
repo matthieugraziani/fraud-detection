@@ -102,3 +102,63 @@ def test_evaluate_reports_metrics_for_held_out_test_data() -> None:
     assert metrics["auc_roc"] == pytest.approx(1.0)
     assert metrics["f1"] == pytest.approx(1.0)
     assert metrics["n_anomalies_true"] == 2
+    assert metrics["specificity"] == pytest.approx(1.0)
+    assert metrics["balanced_accuracy"] == pytest.approx(1.0)
+    assert metrics["false_positive_rate"] == pytest.approx(0.0)
+
+
+def test_evaluate_reports_confusion_matrix_and_imbalance_metrics() -> None:
+    y_true = np.array([0, 0, 0, 1, 1], dtype=np.int32)
+    scores = np.array([0.1, 0.8, 0.2, 0.9, 0.4], dtype=np.float32)
+
+    metrics = evaluate(y_true, scores, threshold=0.5)
+
+    assert metrics["true_positives"] == 1
+    assert metrics["false_positives"] == 1
+    assert metrics["true_negatives"] == 2
+    assert metrics["false_negatives"] == 1
+    assert metrics["precision"] == pytest.approx(0.5)
+    assert metrics["recall"] == pytest.approx(0.5)
+    assert metrics["specificity"] == pytest.approx(2 / 3)
+    assert metrics["false_positive_rate"] == pytest.approx(1 / 3)
+    assert metrics["balanced_accuracy"] == pytest.approx(7 / 12)
+
+
+@pytest.mark.parametrize(
+    ("y_true", "scores", "threshold", "message"),
+    [
+        (np.array([0, 1]), np.array([0.2]), 0.5, "même longueur"),
+        (np.array([0, 2]), np.array([0.2, 0.8]), 0.5, "binaires"),
+        (np.array([0, 1]), np.array([0.2, np.nan]), 0.5, "finies"),
+        (np.array([0, 1]), np.array([-0.1, 0.8]), 0.5, "compris"),
+        (np.array([0, 1]), np.array([0.2, 0.8]), np.inf, "valeur finie"),
+    ],
+)
+def test_evaluate_rejects_invalid_inputs(
+    y_true: np.ndarray,
+    scores: np.ndarray,
+    threshold: float,
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        evaluate(
+            y_true.astype(np.int32),
+            scores.astype(np.float32),
+            threshold,
+        )
+
+
+def test_evaluate_rejects_single_class_labels() -> None:
+    y_true = np.array([0, 0, 0], dtype=np.int32)
+    scores = np.array([0.1, 0.2, 0.3], dtype=np.float32)
+
+    with pytest.raises(ValueError, match="deux classes"):
+        evaluate(y_true, scores, threshold=0.5)
+
+
+def test_find_best_threshold_rejects_unknown_metric() -> None:
+    y_true = np.array([0, 0, 1, 1], dtype=np.int32)
+    scores = np.array([0.1, 0.2, 0.8, 0.9], dtype=np.float32)
+
+    with pytest.raises(ValueError, match="f1"):
+        find_best_threshold(y_true, scores, metric="accuracy")

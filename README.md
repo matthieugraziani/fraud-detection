@@ -207,7 +207,7 @@ fraud-detection/
 
 Les résultats de détection dépendent du dataset, de la séparation train/test, de la calibration du seuil et de la dérive des données. Les scores présentés dans un benchmark ne constituent pas une garantie de performance en production. Le seuil doit être calibré sur un jeu de validation distinct, et non optimisé sur le jeu de test final.
 
-La détection de régression compare des exécutions du même modèle au sein d'une même expérience MLflow. Pour une comparaison fiable, utilisez le même dataset, la même stratégie de séparation et des versions de données identifiées. Une variation de données peut expliquer une variation de métriques sans changement du modèle.
+La détection de régression compare des exécutions du même modèle au sein d'une même expérience MLflow. Pour une comparaison fiable, utilisez le même dataset, la même stratégie de séparation et des versions de données identifiées. Le rapprochement historique utilise l'empreinte SHA-256 du fichier CSV : deux exécutions ne sont comparées que si leur fichier de données est strictement identique. Une variation de données ne déclenche donc pas à elle seule une alerte de régression.
 
 ## Licence
 

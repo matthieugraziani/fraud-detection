@@ -37,6 +37,9 @@ dev = [
     "pytest-asyncio>=0.23",
     "pandas-stubs",
 ]
+kaggle = [
+    "kagglehub>=0.3",
+]
 
 [project.scripts]
 ad-api = "fraud_detection.serving.api:run"
